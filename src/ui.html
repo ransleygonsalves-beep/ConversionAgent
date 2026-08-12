@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ConversionAgent</title>
+<style>
+  :root {
+    color-scheme: light;
+
+    --canvas: #f5f5f7;
+    --card: #ffffff;
+    --ink: #1d1d1f;
+    --ink-secondary: #6e6e73;
+    --ink-tertiary: #aeaeb2;
+    --separator: rgba(60, 60, 67, 0.16);
+    --separator-strong: rgba(60, 60, 67, 0.29);
+
+    --blue: #0071e3;
+    --blue-dark: #0059b3;
+    --blue-tint: rgba(0, 113, 227, 0.1);
+
+    --green: #34c759;
+    --green-dark: #248a3d;
+    --green-tint: rgba(52, 199, 89, 0.12);
+
+    --indigo: #5e5ce6;
+    --indigo-dark: #4240c2;
+    --indigo-tint: rgba(94, 92, 230, 0.12);
+
+    --purple: #af52de;
+    --purple-dark: #8d3fb3;
+    --purple-tint: rgba(175, 82, 222, 0.12);
+
+    --orange-tint: rgba(255, 149, 0, 0.14);
+    --orange-ink: #a15c00;
+
+    --red: #ff3b30;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 12px;
+    line-height: 1.48;
+    color: var(--ink);
+    background: var(--canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  input,
+  select {
+    font-family: inherit;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 1px;
+    border-radius: 4px;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* --- Header ------------------------------------------------------- */
+
+  .app-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    background: linear-gradient(160deg, #2e9bff, var(--blue));
+  }
+
+  header h1 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+
+  header p {
+    margin: 1px 0 0;
+    color: var(--ink-secondary);
+    font-size: 11px;
+  }
+
+  /* --- Card shell -------------------------------------------------------
+     A quiet white surface on the light gray canvas: a hairline ring
+     (simulated via box-shadow so it doesn't add layout width) plus a
+     barely-there elevation shadow, rather than a bold outline. */
+
+  .panel {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 0 0 1px var(--separator), 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+
+  .panel--accent {
+    border-top: 3px solid var(--blue);
+    border-radius: 12px 12px 10px 10px;
+    padding-top: 12px;
+  }
+
+  .panel--compare {
+    border-top: 3px solid var(--purple);
+    border-radius: 12px 12px 10px 10px;
+    padding-top: 12px;
+  }
+
+  /* Section captions, matching macOS/iOS Settings group headers. */
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+    margin: 0 0 10px;
+  }
+
+  h2.eyebrow {
+    margin-top: 16px;
+  }
+
+  h2.eyebrow:first-child {
+    margin-top: 0;
+  }
+
+  /* --- Context fields -----------------------------------------------------
+     Underlined fields (label above, hairline rule below) rather than boxed
+     inputs — the pattern Apple's own account/ID web forms use. */
+
+  .context-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .context-fields label {
+    display: block;
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--ink-secondary);
+    margin-bottom: 4px;
+  }
+
+  .context-fields input,
+  .context-fields select {
+    width: 100%;
+    font-size: 13px;
+    padding: 5px 2px 7px;
+    border: none;
+    border-bottom: 1px solid var(--separator-strong);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    appearance: none;
+    transition: border-color 0.12s ease;
+  }
+
+  .context-fields select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-secondary) 50%),
+      linear-gradient(135deg, var(--ink-secondary) 50%, transparent 50%);
+    background-position: calc(100% - 9px) center, calc(100% - 4px) center;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 18px;
+  }
+
+  .context-fields input:focus,
+  .context-fields select:focus {
+    outline: none;
+    border-bottom-color: var(--blue);
+  }
+
+  .context-fields input::placeholder {
+    color: var(--ink-tertiary);
+  }
+
+  /* --- Buttons ------------------------------------------------------------
+     Flat filled rounded rects, no border, no drawn shadow — a soft opacity
+     shift on hover and a slight scale dip on press are the only feedback. */
+
+  button.action {
+    appearance: none;
+    display: inline-block;
+    width: 100%;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 590;
+    padding: 9px 14px;
+    cursor: pointer;
+    color: #ffffff;
+    transition: opacity 0.12s ease, transform 0.06s ease;
+  }
+
+  button.action:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  button.action:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  button.action:disabled {
+    cursor: not-allowed;
+    opacity: 0.38;
+  }
+
+  #analyze-button {
+    background: var(--blue);
+  }
+
+  .apply-recommendations-button {
+    background: var(--green);
+    margin-top: 10px;
+  }
+
+  .validate-changes-button {
+    background: var(--indigo);
+  }
+
+  #compare-button {
+    background: var(--purple);
+    width: auto;
+  }
+
+  #save-suggestions-button {
+    appearance: none;
+    width: 100%;
+    border: none;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 590;
+    padding: 9px 14px;
+    cursor: pointer;
+    transition: background 0.12s ease, transform 0.06s ease;
+  }
+
+  #save-suggestions-button:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.08);
+  }
+
+  #save-suggestions-button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  #save-suggestions-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.38;
+  }
+
+  /* --- Status ----------------------------------------------------------- */
+
+  #status {
+    margin: 0;
+    min-height: 14px;
+    color: var(--ink-secondary);
+  }
+
+  .status-note {
+    margin: 4px 0 0;
+    color: var(--ink-secondary);
+    font-size: 11px;
+  }
+
+  /* --- Preview ------------------------------------------------------- */
+
+  #preview {
+    border-radius: 10px;
+    background: var(--canvas);
+    box-shadow: 0 0 0 1px var(--separator);
+    min-height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+
+  .preview-stack {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+  }
+
+  .screenshot-img {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    border-radius: 6px;
+  }
+
+  .heatmap-overlay-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  /* --- CRO analysis results -------------------------------------------- */
+
+  .cro-analysis {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--separator);
+  }
+
+  .cro-summary {
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    background: var(--blue-tint);
+    border-radius: 8px;
+    color: var(--ink);
+  }
+
+  .winning-list,
+  .friction-list {
+    list-style: none;
+    margin: 0 0 4px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .winning-list li {
+    position: relative;
+    padding-left: 18px;
+  }
+
+  .winning-list li::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+
+  .friction-list li {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+
+  .badge {
+    display: inline-block;
+    flex-shrink: 0;
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    padding: 2px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+
+  .badge-severity-critical,
+  .badge-impact-high {
+    background: rgba(255, 59, 48, 0.12);
+    color: #c8281e;
+  }
+
+  .badge-severity-high,
+  .badge-impact-medium {
+    background: var(--orange-tint);
+    color: var(--orange-ink);
+  }
+
+  .badge-severity-medium,
+  .badge-impact-low {
+    background: var(--green-tint);
+    color: var(--green-dark);
+  }
+
+  .badge-severity-low {
+    background: rgba(60, 60, 67, 0.08);
+    color: var(--ink-secondary);
+  }
+
+  .recommendations-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .recommendation-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .recommendation-item:hover {
+    background: var(--canvas);
+  }
+
+  .recommendation-item input[type="checkbox"] {
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: var(--blue);
+  }
+
+  .unsupported-note {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--orange-tint);
+    border-radius: 8px;
+  }
+
+  .unsupported-note p {
+    margin: 0 0 4px;
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--orange-ink);
+  }
+
+  .unsupported-list {
+    margin: 0;
+    padding-left: 16px;
+    color: var(--orange-ink);
+    font-size: 11px;
+  }
+
+  .variant-callout {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--indigo-tint);
+    color: var(--indigo-dark);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .validate-section {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--separator);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .validation-report {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .validation-grid {
+    display: flex;
+    gap: 10px;
+  }
+
+  .validation-column {
+    flex: 1;
+    min-width: 0;
+    background: var(--canvas);
+    border-radius: 10px;
+    padding: 8px;
+  }
+
+  .validation-column .screenshot-img {
+    max-height: 140px;
+  }
+
+  .validation-column-label {
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin: 0 0 6px;
+    color: var(--ink-secondary);
+  }
+
+  .column-subheading {
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin: 8px 0 4px;
+    color: var(--ink-secondary);
+  }
+
+  .column-subheading:first-of-type {
+    margin-top: 4px;
+  }
+
+  .column-list {
+    margin: 0 0 4px;
+    padding-left: 16px;
+    color: var(--ink);
+  }
+
+  .validation-summary {
+    margin-top: 8px;
+  }
+
+  .validation-stats {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .validation-stat-improved {
+    color: var(--green-dark);
+    font-weight: 600;
+  }
+
+  .validation-stat-regressed {
+    color: var(--red);
+    font-weight: 600;
+  }
+
+  /* --- A/B comparison --------------------------------------------------- */
+
+  .comparison-heading {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+    margin: 0 0 8px;
+  }
+
+  .comparison-hint {
+    margin: 0 0 10px;
+    color: var(--ink-secondary);
+  }
+
+  #comparison-result {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .comparison-winner-banner {
+    background: var(--purple-tint);
+    color: var(--purple-dark);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <svg class="brand-mark" width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M6 15c2.8-4.2 6-6.3 9-6.3s6.2 2.1 9 6.3c-2.8 4.2-6 6.3-9 6.3S8.8 19.2 6 15Z" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round" />
+        <circle cx="15" cy="15" r="2.4" fill="#ffffff" />
+      </svg>
+      <div>
+        <h1>ConversionAgent</h1>
+        <p>Predictive conversion analysis &amp; eye-tracking heuristics</p>
+      </div>
+    </header>
+
+    <div class="panel panel--accent">
+      <p class="eyebrow">Context</p>
+      <div class="context-fields">
+        <label for="business-goal-input">Business goal</label>
+        <input id="business-goal-input" type="text" placeholder="e.g. Increase demo signups" />
+
+        <label for="persona-select">Target persona</label>
+        <select id="persona-select">
+          <option value="">General visitor (default)</option>
+        </select>
+      </div>
+
+      <button id="analyze-button" class="action" type="button">Analyze Selected Frame</button>
+    </div>
+
+    <div class="panel">
+      <p id="status"></p>
+      <div id="preview"></div>
+      <button id="save-suggestions-button" type="button" disabled>Paste to Figma</button>
+    </div>
+
+    <div class="comparison-section panel panel--compare">
+      <h2 class="comparison-heading">A/B Comparison</h2>
+      <p class="comparison-hint">Select exactly two frames or components on the canvas, then compare.</p>
+      <button id="compare-button" class="action" type="button">Compare Selected Frames</button>
+      <div id="comparison-result"></div>
+    </div>
+  </div>
+
+  <script id="ui-script" src="./ui.ts"></script>
+</body>
+</html>

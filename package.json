@@ -1,0 +1,17 @@
+{
+  "name": "conversion-agent",
+  "version": "1.0.0",
+  "description": "Figma plugin that runs predictive conversion analysis and eye-tracking heuristics on selected frames via an external backend.",
+  "private": true,
+  "main": "dist/code.js",
+  "scripts": {
+    "build": "node build.js",
+    "watch": "node build.js --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.100.2",
+    "esbuild": "^0.28.1",
+    "typescript": "^5.5.4"
+  }
+}
